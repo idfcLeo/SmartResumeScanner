@@ -1,39 +1,109 @@
-# Smart Resume Screener
+# Smart Resume Screener (TalentMatch)
 
-A local web app that parses PDF or text resumes, stores structured candidate data in SQLite, and ranks candidates against a job description with explainable results.
+[![Python 3.8+](https://img.shields.io/badge/python-3.8+-blue.svg)](https://www.python.org/downloads/)
+[![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
+[![Architecture: WSGI + SQLite](https://img.shields.io/badge/Architecture-WSGI%20%2B%20SQLite-orange.svg)]()
 
-## Run it
+> A lightweight, privacy-first resume screening platform that parses PDF & text resumes, extracts candidate credentials, and ranks candidates against job descriptions with transparent, explainable feedback.
 
-```powershell
-python -m pip install -r requirements.txt
-python app.py
-```
+---
 
-Open `http://localhost:8000`.
+## ✨ Features
 
-## Deploy a demo to Render
+- 📄 **Multi-Format Resume Parsing**: Effortlessly ingest candidate resumes from PDF files (via `pypdf`) or raw pasted text.
+- 🤖 **Automated Entity Extraction**: Automatically detects candidate names, contact information (email, phone), technical skills, years of experience, and education credentials.
+- 🎯 **Transparent Scoring Algorithm**: Evaluates candidate fit using an explainable weighted breakdown:
+  - **Skill Coverage (70%)**: Matches required skill keywords against candidate background.
+  - **Experience Alignment (20%)**: Compares candidate years of experience against target role requirements.
+  - **Education Credential (10%)**: Assesses degree credentials.
+- 💡 **Descriptive Feedback & Insights**: Generates structured match narratives, key strengths, missing skill gaps, sub-score pills, and actionable recommendations (`Strong Match`, `Potential Fit`, `Needs Review`).
+- 👁️ **Interactive Candidate Modal**: Click **"Needs Review"** or any candidate match card to inspect the full parsed resume text, metadata badges, contact details, and subscores.
+- 🗑️ **Database Management**: One-click option to clear all candidate records from SQLite with user confirmation safeguards.
+- 🔒 **100% Local & Private**: Runs entirely on your local machine with an embedded SQLite database (`data/candidates.db`). No candidate data is transmitted to third-party cloud services.
 
-This project includes `render.yaml` for Render. In the Render dashboard, create a
-new **Web Service**, connect the GitHub repository, and deploy the `main` branch.
-Render installs `requirements.txt` and starts the app with Gunicorn automatically.
+---
 
-> This is a demo deployment. Candidate data is stored in local SQLite and the app
-> has no authentication, so do not upload real resumes to a public deployment.
+## 🏗️ Architecture & Technology Stack
 
-## Architecture
+- **Frontend**: Vanilla HTML5, JavaScript (ES6+), and modern CSS3 (Custom design system using `DM Sans`, `DM Mono`, and `Playfair Display` Google Fonts). Responsive grid layout with glassmorphic modal design.
+- **Backend API**: Pure Python WSGI HTTP application (`app.py`), keeping memory footprint light and eliminating heavy web framework dependencies.
+- **Data Storage**: Local SQLite database (`data/candidates.db`) with auto-initializing schema.
+- **Dependencies**: `pypdf` for PDF parsing and `gunicorn` for production deployment.
 
-- **Web UI:** static HTML, CSS, and vanilla JavaScript dashboard.
-- **API:** a dependency-light Python WSGI application.
-- **Parsing:** `pypdf` extracts PDF text; regex-based extraction finds contact details, skills, years of experience, and education.
-- **Storage:** SQLite at `data/candidates.db`.
-- **Matching:** weighted, explainable skill (70%), experience (20%), and education (10%) scoring. This runs locally, without sending resume data anywhere.
+---
 
-## Optional LLM prompt
+## 🚀 Quick Start
 
-For a production LLM integration, submit only the minimum necessary candidate data with a prompt such as:
+### Prerequisites
+- Python 3.8 or higher
+- Git
+
+### Installation & Local Run
+
+1. **Clone the repository:**
+   ```bash
+   git clone https://github.com/idfcLeo/SmartResumeScanner.git
+   cd SmartResumeScanner
+   ```
+
+2. **Install dependencies:**
+   ```bash
+   python -m pip install -r requirements.txt
+   ```
+
+3. **Launch the server:**
+   ```bash
+   python app.py
+   ```
+
+4. **Open in browser:**
+   Navigate to [http://localhost:8000](http://localhost:8000).
+
+---
+
+## 📡 API Reference
+
+| Endpoint | Method | Description |
+| :--- | :--- | :--- |
+| `GET /api/candidates` | `GET` | Retrieve list of all candidate profiles. |
+| `POST /api/candidates` | `POST` | Parse and store candidate profile from JSON text payload. |
+| `POST /api/upload` | `POST` | Upload and parse a `.pdf` or `.txt` resume file (`multipart/form-data`). |
+| `POST /api/match` | `POST` | Rank candidate profiles against a job description. |
+| `POST /api/candidates/clear` | `POST` / `DELETE` | Permanently clear all candidate records from the database. |
+
+---
+
+## 🌐 Cloud Deployment (Render)
+
+This repository includes a pre-configured `render.yaml` manifest for deploying to [Render](https://render.com/).
+
+1. In the Render Dashboard, choose **New +** -> **Blueprints** or **Web Service**.
+2. Connect your GitHub repository (`SmartResumeScanner`).
+3. Render automatically detects `requirements.txt` and starts the app with Gunicorn.
+
+> ⚠️ **Note**: The demo deployment uses local SQLite storage. For multi-user production environments, connect to a PostgreSQL instance and enforce authentication.
+
+---
+
+## 🛠️ Optional LLM Integration
+
+For production setups looking to complement deterministic scoring with AI insights, submit candidate JSON to an LLM provider using a prompt structured like:
 
 ```text
-Compare this candidate profile with the job description. Return JSON with score (0-100), matched_skills, missing_skills, and a two-sentence justification. Do not infer skills or qualifications absent from the resume.
+Compare the following candidate profile against the job description. 
+Return a JSON object containing:
+- score (0-100)
+- matched_skills (array)
+- missing_skills (array)
+- justification (two-sentence explanation)
+
+Candidate Profile: {candidate_json}
+Job Description: {job_description}
 ```
 
-Validate the returned JSON and retain the deterministic score as a fallback/audit signal.
+---
+
+## 📝 License
+
+Distributed under the MIT License. See `LICENSE` for more details.
+

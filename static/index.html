@@ -3,4 +3,21 @@
 <div id="toast" class="toast" role="status" aria-live="polite"></div><main><section class="hero"><p class="eyebrow">Candidate intelligence</p><h1>Find the right people,<br><em>with clarity.</em></h1><p>Upload resumes, set the role requirements, and get an explainable shortlist in seconds.</p></section>
 <section class="grid"><article class="card upload"><h2>Add a candidate</h2><form id="upload-form"><label class="drop"><input id="file" type="file" accept=".pdf,.txt"><b>Drop a PDF or text resume here</b><span>or choose a file</span></label><button>Upload & parse</button></form><div class="or">OR PASTE RESUME TEXT</div><form id="text-form"><input id="candidate-name" placeholder="Candidate name (optional)"><textarea id="resume-text" placeholder="Paste resume content here..."></textarea><button>Parse pasted resume</button></form><p id="upload-status" class="status"></p></article>
 <article class="card role"><h2>Define the role</h2><textarea id="job-description" placeholder="Paste the job description here...&#10;&#10;Example: We're seeking a Python developer with 3+ years of experience, SQL, AWS, Docker, and React."></textarea><button id="match-button">Rank candidates <span>→</span></button><p class="hint">Your resumes stay on this device. Scores are transparent and explainable.</p></article></section>
-<section class="results"><div class="section-title"><div><p class="eyebrow">Shortlist</p><h2>Candidate matches</h2></div><span id="count">0 candidates</span></div><div id="empty" class="empty">Add candidates and a job description to generate your ranked shortlist.</div><div id="matches" class="match-list"></div></section></main><script src="/static/app.js"></script></body></html>
+<section class="results"><div class="section-title"><div><p class="eyebrow">Shortlist</p><h2>Candidate matches</h2></div><span id="count">0 candidates</span></div><div id="empty" class="empty">Add candidates and a job description to generate your ranked shortlist.</div><div id="matches" class="match-list"></div></section></main><div id="resume-modal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="resume-title" hidden>
+  <div class="modal-card">
+    <header class="modal-header">
+      <div>
+        <p class="eyebrow">Candidate Resume Review</p>
+        <h2 id="resume-title">Candidate Name</h2>
+      </div>
+      <button id="close-modal" class="close-btn" aria-label="Close resume preview">✕</button>
+    </header>
+    <div id="modal-meta" class="modal-meta"></div>
+    <div id="modal-summary" class="modal-summary"></div>
+    <div class="modal-body">
+      <div class="modal-section-title">Parsed Resume Content</div>
+      <pre id="resume-content" class="resume-text"></pre>
+    </div>
+  </div>
+</div>
+<script src="/static/app.js"></script></body></html>

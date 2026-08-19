@@ -94,7 +94,7 @@ def parse_resume(text: str):
     if len(name) > 80 or "@" in name or re.search(r"resume|curriculum vitae", name, re.I):
         name = "Unnamed candidate"
     years = [float(x) for x in re.findall(r"(\d+(?:\.\d+)?)\+?\s*(?:years?|yrs?)", text, re.I)]
-    education_terms = re.findall(r"(?:B\.?(?:Tech|E|Sc|A)|M\.?(?:Tech|S|BA)|Bachelor(?:'s)?|Master(?:'s)?|Ph\.?D)[^\n,;]*", text, re.I)
+    education_terms = re.findall(r"(?:B\.?(?:Tech|E|Sc|A)\b|M\.?(?:Tech|S|BA)\b|Bachelor(?:'s)?|Master(?:'s)?|Ph\.?D)[^\n,;]*", text, re.I)
     return {
         "name": name.title() if name.isupper() else name,
         "email": email.group(0) if email else "",
@@ -110,18 +110,68 @@ def score_candidate(candidate, job_description: str):
     candidate_skills = set(candidate["skills"])
     matched = [skill for skill in required if skill in candidate_skills]
     missing = [skill for skill in required if skill not in candidate_skills]
+    
     skill_score = (len(matched) / len(required) * 70) if required else 35
     requested_years = re.findall(r"(\d+(?:\.\d+)?)\+?\s*(?:years?|yrs?)", job_description, re.I)
     target_years = max(map(float, requested_years)) if requested_years else 0
     experience_score = 20 if not target_years else min(20, candidate["experience_years"] / target_years * 20)
     education_score = 10 if candidate["education"] != "Not detected" else 3
     score = round(min(100, skill_score + experience_score + education_score))
-    reason = f"Matches {len(matched)} of {len(required)} job skills" if required else "Resume skills assessed against job description"
-    if target_years:
-        reason += f" and has {candidate['experience_years']:g} years experience (role requests {target_years:g})."
+    
+    # Detailed Narrative Justification
+    skill_desc = f"Matched {len(matched)} of {len(required)} job skills ({', '.join(matched) if matched else 'None'})." if required else f"Found {len(candidate_skills)} skills on candidate resume."
+    if missing:
+        skill_desc += f" Missing key required skills: {', '.join(missing)}."
+    
+    exp_desc = f" Has {candidate['experience_years']:g} years experience" + (f" against a role requirement of {target_years:g}+ years." if target_years else ".")
+    edu_desc = f" Education: {candidate['education']}."
+    
+    justification = f"{skill_desc}{exp_desc}{edu_desc}"
+    
+    # Specific Strengths & Gaps
+    strengths = []
+    if matched:
+        strengths.append(f"Matched {len(matched)} required skill(s): {', '.join(matched)}")
+    if candidate["experience_years"] > 0:
+        strengths.append(f"{candidate['experience_years']:g} years of experience detected")
+    if candidate["education"] != "Not detected":
+        strengths.append(f"Education credential: {candidate['education']}")
+    bonus_skills = sorted(list(candidate_skills - set(matched)))
+    if bonus_skills:
+        strengths.append(f"Other relevant skills: {', '.join(bonus_skills[:4])}")
+        
+    gaps = []
+    if missing:
+        gaps.append(f"Missing {len(missing)} required skill(s): {', '.join(missing)}")
+    if target_years and candidate["experience_years"] < target_years:
+        gaps.append(f"Experience ({candidate['experience_years']:g} yrs) is below requested target of {target_years:g} yrs")
+    if candidate["education"] == "Not detected":
+        gaps.append("Education details not explicitly detected in parsed text")
+    if not candidate_skills:
+        gaps.append("No standard tech skills detected in resume text")
+
+    decision = "Strong match" if score >= 70 else ("Potential fit" if score >= 45 else "Needs review")
+    if score >= 70:
+        recommendation = "Strong Candidate — High qualification alignment. Ready for direct interview screening."
+    elif score >= 45:
+        recommendation = "Potential Fit — Moderate alignment. Review resume details to check transferrable skills."
     else:
-        reason += "."
-    return {"score": score, "matched_skills": matched, "missing_skills": missing, "justification": reason}
+        recommendation = "Needs Review — Candidate has noticeable skill or experience gaps. Click to inspect resume."
+
+    return {
+        "score": score,
+        "matched_skills": matched,
+        "missing_skills": missing,
+        "justification": justification,
+        "strengths": strengths,
+        "gaps": gaps,
+        "recommendation": recommendation,
+        "decision": decision,
+        "skill_score": round(skill_score),
+        "experience_score": round(experience_score),
+        "education_score": round(education_score),
+        "target_years": target_years,
+    }
 
 
 def candidate_dict(row):

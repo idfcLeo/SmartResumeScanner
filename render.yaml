@@ -1,0 +1,8 @@
+services:
+  - type: web
+    name: smart-resume-scanner
+    runtime: python
+    buildCommand: pip install -r requirements.txt
+    startCommand: gunicorn --workers 2 --bind 0.0.0.0:$PORT app:application
+    healthCheckPath: /
+    autoDeployTrigger: commit

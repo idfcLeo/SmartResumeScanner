@@ -11,6 +11,15 @@ python app.py
 
 Open `http://localhost:8000`.
 
+## Deploy a demo to Render
+
+This project includes `render.yaml` for Render. In the Render dashboard, create a
+new **Web Service**, connect the GitHub repository, and deploy the `main` branch.
+Render installs `requirements.txt` and starts the app with Gunicorn automatically.
+
+> This is a demo deployment. Candidate data is stored in local SQLite and the app
+> has no authentication, so do not upload real resumes to a public deployment.
+
 ## Architecture
 
 - **Web UI:** static HTML, CSS, and vanilla JavaScript dashboard.

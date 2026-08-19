@@ -224,6 +224,10 @@ def application(environ, start_response):
         with db() as conn:
             rows = conn.execute("SELECT * FROM candidates ORDER BY created_at DESC").fetchall()
         return json_response(start_response, "200 OK", {"candidates": [candidate_dict(row) for row in rows]})
+    if (path == "/api/candidates/clear" and method in ("POST", "DELETE")) or (path == "/api/candidates" and method == "DELETE"):
+        with db() as conn:
+            conn.execute("DELETE FROM candidates")
+        return json_response(start_response, "200 OK", {"message": "All candidate records deleted from database."})
     if path == "/api/candidates" and method == "POST":
         try:
             size = int(environ.get("CONTENT_LENGTH", "0"))

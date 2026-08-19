@@ -217,5 +217,28 @@ $('#match-button').addEventListener('click', async () => {
   }
 });
 
+const clearBtn = $('#clear-db-btn');
+if (clearBtn) {
+  clearBtn.addEventListener('click', async () => {
+    try {
+      const d = await request('/api/candidates');
+      if (!d.candidates || d.candidates.length === 0) {
+        return notify('Database is already empty.');
+      }
+      if (!confirm(`Are you sure you want to delete all ${d.candidates.length} candidate(s) from the database? This action cannot be undone.`)) {
+        return;
+      }
+      await request('/api/candidates/clear', { method: 'POST' });
+      currentMatches = [];
+      $('#matches').innerHTML = '';
+      $('#empty').style.display = 'block';
+      refreshCount();
+      notify('✓ All candidate records deleted from database.');
+    } catch (err) {
+      alert(err.message);
+    }
+  });
+}
+
 refreshCount();
 

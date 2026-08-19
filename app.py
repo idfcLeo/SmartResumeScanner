@@ -61,6 +61,11 @@ def init_db():
         )""")
 
 
+# Gunicorn imports this module instead of running the local `__main__` block,
+# so initialize storage at import time for both local and deployed servers.
+init_db()
+
+
 def json_response(start_response, status, payload):
     body = json.dumps(payload).encode("utf-8")
     start_response(status, [("Content-Type", "application/json; charset=utf-8"),
@@ -224,6 +229,5 @@ class LocalServer(ThreadingMixIn, WSGIServer):
 
 
 if __name__ == "__main__":
-    init_db()
     print("Smart Resume Screener running at http://localhost:8000")
     make_server("127.0.0.1", 8000, application, server_class=LocalServer).serve_forever()

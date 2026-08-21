@@ -143,7 +143,9 @@ Open **[http://localhost:8000](http://localhost:8000)** in your browser.
 
 ## 🎥 Demo Video
 
-> 📺 **Video Link**: [Insert 2-3 minute Demo Video Link Here]
+[![Watch Smart Resume Screener Demo Video](https://img.youtube.com/vi/oGaRCwoH2eA/maxresdefault.jpg)](https://youtu.be/oGaRCwoH2eA)
+
+> 📺 **Watch the 2-Minute Walkthrough Video**: [https://youtu.be/oGaRCwoH2eA](https://youtu.be/oGaRCwoH2eA)
 
 ---
 

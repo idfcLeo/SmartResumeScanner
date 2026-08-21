@@ -1,63 +1,130 @@
 # Smart Resume Screener (TalentMatch)
 
 [![Python 3.8+](https://img.shields.io/badge/python-3.8+-blue.svg)](https://www.python.org/downloads/)
+[![LLM Engine: Gemini 3.6 Flash](https://img.shields.io/badge/LLM-Gemini%203.6%20Flash-purple.svg)](https://ai.google.dev/)
+[![Storage: SQLite](https://img.shields.io/badge/Database-SQLite-blue.svg)](https://www.sqlite.org/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
-[![Architecture: WSGI + SQLite](https://img.shields.io/badge/Architecture-WSGI%20%2B%20SQLite-orange.svg)]()
 
-> A lightweight, privacy-first resume screening platform that parses PDF & text resumes, extracts candidate credentials, and ranks candidates against job descriptions with transparent, explainable feedback.
-
----
-
-## ✨ Features
-
-- 📄 **Multi-Format Resume Parsing**: Effortlessly ingest candidate resumes from PDF files (via `pypdf`) or raw pasted text.
-- 🤖 **Automated Entity Extraction**: Automatically detects candidate names, contact information (email, phone), technical skills, years of experience, and education credentials.
-- 🎯 **Transparent Scoring Algorithm**: Evaluates candidate fit using an explainable weighted breakdown:
-  - **Skill Coverage (70%)**: Matches required skill keywords against candidate background.
-  - **Experience Alignment (20%)**: Compares candidate years of experience against target role requirements.
-  - **Education Credential (10%)**: Assesses degree credentials.
-- 💡 **Descriptive Feedback & Insights**: Generates structured match narratives, key strengths, missing skill gaps, sub-score pills, and actionable recommendations (`Strong Match`, `Potential Fit`, `Needs Review`).
-- 👁️ **Interactive Candidate Modal**: Click **"Needs Review"** or any candidate match card to inspect the full parsed resume text, metadata badges, contact details, and subscores.
-- 🗑️ **Database Management**: One-click option to clear all candidate records from SQLite with user confirmation safeguards.
-- 🔒 **100% Local & Private**: Runs entirely on your local machine with an embedded SQLite database (`data/candidates.db`). No candidate data is transmitted to third-party cloud services.
+> An intelligent, full-stack resume screening platform that parses PDF & text resumes, extracts structured candidate profiles, and computes semantic match scores against job descriptions using Google's **Gemini 3.6 Flash LLM**.
 
 ---
 
-## 🏗️ Architecture & Technology Stack
+## 📋 Requirements Compliance Matrix
 
-- **Frontend**: Vanilla HTML5, JavaScript (ES6+), and modern CSS3 (Custom design system using `DM Sans`, `DM Mono`, and `Playfair Display` Google Fonts). Responsive grid layout with glassmorphic modal design.
-- **Backend API**: Pure Python WSGI HTTP application (`app.py`), keeping memory footprint light and eliminating heavy web framework dependencies.
-- **Data Storage**: Local SQLite database (`data/candidates.db`) with auto-initializing schema.
-- **Dependencies**: `pypdf` for PDF parsing and `gunicorn` for production deployment.
+This repository satisfies all requirements outlined in the project specification:
+
+| Specification Requirement | Implementation Details | Status |
+| :--- | :--- | :---: |
+| **Input: PDF/Text Resumes + Job Description** | Supports multi-page PDF uploads via `pypdf` + raw text paste + job description textarea | ✅ **Complete** |
+| **Structured Entity Extraction** | Extracts `skills`, `experience_years`, `education`, `email`, `phone`, and candidate `name` | ✅ **Complete** |
+| **LLM Semantic Scoring** | Computes candidate fit (0–100) using **Gemini 3.6 Flash** with JSON Schema enforcement | ✅ **Complete** |
+| **Shortlisted Candidate Display** | Visual ranked shortlist with match scores, narrative justifications, strengths, and gaps | ✅ **Complete** |
+| **Interactive Resume Review** | Clicking **"Needs Review"** (or any candidate badge) opens modal dialog with parsed resume text | ✅ **Complete** |
+| **Backend API** | Pure Python WSGI application (`app.py`), zero framework overhead | ✅ **Complete** |
+| **Frontend Dashboard** | Modern responsive web interface with glassmorphic modal and live AI status indicators | ✅ **Complete** |
+| **Database Storage** | Persistent SQLite database at `data/candidates.db` | ✅ **Complete** |
+| **Database Management** | One-click option to clear database records with confirmation safeguards | ✅ **Complete** |
+
+---
+
+## 🏗️ System Architecture
+
+```
+                                  ┌─────────────────────────────┐
+                                  │      User Interface         │
+                                  │ (HTML5 / Vanilla JS / CSS3) │
+                                  └──────────────┬──────────────┘
+                                                 │
+                                                 ▼
+                                  ┌─────────────────────────────┐
+                                  │   Python WSGI Server API    │
+                                  │          (app.py)           │
+                                  └──────┬──────────────┬───────┘
+                                         │              │
+                    ┌────────────────────┘              └────────────────────┐
+                    ▼                                                        ▼
+┌────────────────────────────────────────┐                ┌────────────────────────────────────┐
+│      Entity Extraction & Ingestion     │                │       SQLite Database Storage       │
+│  - PDF Text Extraction (pypdf)         │                │        (data/candidates.db)        │
+│  - Skill, Exp & Education Parsers      │                └────────────────────────────────────┘
+└───────────────────┬────────────────────┘
+                    │
+                    ▼
+┌──────────────────────────────────────────────────────────────────────────────────────────────┐
+│                              LLM Semantic Matching Engine                                    │
+│  - Primary: Google Gemini 3.6 Flash REST API (JSON Schema Enforcement)                        │
+│  - Fallback: Local Weighted Heuristic Engine (70% Skills, 20% Exp, 10% Edu)                   │
+└──────────────────────────────────────────────────────────────────────────────────────────────┘
+```
+
+---
+
+## 🤖 LLM Prompt & Schema Engineering
+
+The application uses Google's **Gemini 3.6 Flash** REST API (`https://generativelanguage.googleapis.com/v1beta/models/gemini-3.6-flash:generateContent`) with `responseMimeType: "application/json"` and strict `responseSchema` validation to guarantee structured, deterministic outputs without format hallucinations.
+
+### 1. System & User Prompt Template
+```text
+You are an expert HR recruiter and talent evaluator. Analyze this candidate resume against the given job description.
+
+JOB DESCRIPTION:
+{job_description}
+
+CANDIDATE PROFILE:
+Name: {candidate_name}
+Experience: {experience_years} years
+Education: {education}
+Detected Skills: {skills_list}
+
+FULL RESUME TEXT:
+{resume_text}
+
+Evaluate candidate fit objectively. Provide an overall fit score (0-100), concise narrative evaluation, specific strengths, gaps/deficits, actionable recommendation, and decision ("Strong match", "Potential fit", or "Needs review").
+```
+
+### 2. Enforced JSON Schema (`responseSchema`)
+```json
+{
+  "type": "OBJECT",
+  "properties": {
+    "score": { "type": "INTEGER" },
+    "justification": { "type": "STRING" },
+    "strengths": { "type": "ARRAY", "items": { "type": "STRING" } },
+    "gaps": { "type": "ARRAY", "items": { "type": "STRING" } },
+    "recommendation": { "type": "STRING" },
+    "decision": { "type": "STRING" }
+  },
+  "required": ["score", "justification", "strengths", "gaps", "recommendation", "decision"]
+}
+```
 
 ---
 
 ## 🚀 Quick Start
 
 ### Prerequisites
-- Python 3.8 or higher
+- Python 3.8+
 - Git
 
-### Installation & Local Run
+### 1. Clone & Setup Repository
+```bash
+git clone https://github.com/idfcLeo/SmartResumeScanner.git
+cd SmartResumeScanner
+python -m pip install -r requirements.txt
+```
 
-1. **Clone the repository:**
-   ```bash
-   git clone https://github.com/idfcLeo/SmartResumeScanner.git
-   cd SmartResumeScanner
-   ```
+### 2. Configure Gemini API Key (Optional but Recommended)
+Create a `.env` file in the project root:
+```env
+GEMINI_API_KEY=your_gemini_api_key_here
+```
+> *Note: `.env` is git-ignored to prevent key leaks. If no API key is provided, the system automatically falls back to the built-in local heuristic match engine.*
 
-2. **Install dependencies:**
-   ```bash
-   python -m pip install -r requirements.txt
-   ```
-
-3. **Launch the server:**
-   ```bash
-   python app.py
-   ```
-
-4. **Open in browser:**
-   Navigate to [http://localhost:8000](http://localhost:8000).
+### 3. Launch Server
+```bash
+python app.py
+```
+Open **[http://localhost:8000](http://localhost:8000)** in your browser.
 
 ---
 
@@ -65,45 +132,22 @@
 
 | Endpoint | Method | Description |
 | :--- | :--- | :--- |
-| `GET /api/candidates` | `GET` | Retrieve list of all candidate profiles. |
-| `POST /api/candidates` | `POST` | Parse and store candidate profile from JSON text payload. |
-| `POST /api/upload` | `POST` | Upload and parse a `.pdf` or `.txt` resume file (`multipart/form-data`). |
-| `POST /api/match` | `POST` | Rank candidate profiles against a job description. |
-| `POST /api/candidates/clear` | `POST` / `DELETE` | Permanently clear all candidate records from the database. |
+| `GET /api/status` | `GET` | Returns AI connection status (`ai_enabled: true/false`) and active model info. |
+| `GET /api/candidates` | `GET` | Retrieves all parsed candidate profiles stored in SQLite. |
+| `POST /api/candidates` | `POST` | Parses and stores candidate profile from JSON text payload. |
+| `POST /api/upload` | `POST` | Ingests and parses `.pdf` or `.txt` resume files (`multipart/form-data`). |
+| `POST /api/match` | `POST` | Ranks candidates against a job description using **Gemini 3.6 Flash LLM**. |
+| `POST /api/candidates/clear` | `POST` / `DELETE` | Clears all candidate records from the SQLite database. |
 
 ---
 
-## 🌐 Cloud Deployment (Render)
+## 🎥 Demo Video
 
-This repository includes a pre-configured `render.yaml` manifest for deploying to [Render](https://render.com/).
-
-1. In the Render Dashboard, choose **New +** -> **Blueprints** or **Web Service**.
-2. Connect your GitHub repository (`SmartResumeScanner`).
-3. Render automatically detects `requirements.txt` and starts the app with Gunicorn.
-
-> ⚠️ **Note**: The demo deployment uses local SQLite storage. For multi-user production environments, connect to a PostgreSQL instance and enforce authentication.
-
----
-
-## 🛠️ Optional LLM Integration
-
-For production setups looking to complement deterministic scoring with AI insights, submit candidate JSON to an LLM provider using a prompt structured like:
-
-```text
-Compare the following candidate profile against the job description. 
-Return a JSON object containing:
-- score (0-100)
-- matched_skills (array)
-- missing_skills (array)
-- justification (two-sentence explanation)
-
-Candidate Profile: {candidate_json}
-Job Description: {job_description}
-```
+> 📺 **Video Link**: [Insert 2-3 minute Demo Video Link Here]
 
 ---
 
 ## 📝 License
 
-Distributed under the MIT License. See `LICENSE` for more details.
+Distributed under the MIT License. See `LICENSE` for details.
 

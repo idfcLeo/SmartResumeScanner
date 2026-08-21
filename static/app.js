@@ -32,9 +32,21 @@ function tags(items, cls = '') {
   return items.slice(0, 10).map(x => `<span class="tag ${cls}">${escape(x)}</span>`).join(''); 
 }
 
-async function refreshCount() {
-  const d = await request('/api/candidates');
-  $('#count').textContent = `${d.candidates.length} candidate${d.candidates.length === 1 ? '' : 's'}`;
+async function checkAiStatus() {
+  const badge = $('#ai-status-badge');
+  if (!badge) return;
+  try {
+    const data = await request('/api/status');
+    if (data.ai_enabled) {
+      badge.textContent = `⚡ ${data.ai_model || 'Gemini 3.6 Flash'} Active`;
+      badge.classList.add('active');
+    } else {
+      badge.textContent = `⚙️ Local Engine`;
+      badge.classList.remove('active');
+    }
+  } catch {
+    badge.textContent = `⚙️ Local Engine`;
+  }
 }
 
 function openResumeModal(index) {
@@ -46,9 +58,12 @@ function openResumeModal(index) {
   
   // Render Candidate Meta Badges
   const decisionClass = (m.decision || '').toLowerCase().replace(/\s+/g, '-');
+  const aiTag = m.ai_powered ? `<span class="meta-pill ai-pill">⚡ Powered by ${escape(m.model_name || 'Gemini 3.6 Flash')}</span>` : '';
+  
   $('#modal-meta').innerHTML = `
     <span class="decision-pill ${decisionClass}">${escape(m.decision || 'Needs Review')}</span>
     <span class="meta-pill score-pill">Score: <strong>${m.score}/100</strong></span>
+    ${aiTag}
     <span class="meta-pill">📁 ${escape(candidate.source_filename || 'Direct Text')}</span>
     ${candidate.email ? `<span class="meta-pill">✉ ${escape(candidate.email)}</span>` : ''}
     ${candidate.phone ? `<span class="meta-pill">📞 ${escape(candidate.phone)}</span>` : ''}
@@ -75,7 +90,7 @@ function openResumeModal(index) {
         <span class="rec-icon">💡</span>
         <span>${escape(m.recommendation || m.justification)}</span>
       </div>
-      <p class="summary-text"><strong>Detailed Match Narrative:</strong> ${escape(m.justification)}</p>
+      <p class="summary-text"><strong>Executive Evaluation Summary:</strong> ${escape(m.justification)}</p>
       <div class="subscores-row">
         <div class="subscore-box"><span class="lbl">Skill Match</span><span class="val">${m.skill_score}/70</span></div>
         <div class="subscore-box"><span class="lbl">Experience</span><span class="val">${m.experience_score}/20</span></div>
@@ -154,7 +169,7 @@ $('#match-button').addEventListener('click', async () => {
   const job = $('#job-description').value.trim();
   if (!job) return alert('Paste a job description first.');
   const button = $('#match-button');
-  button.textContent = 'Ranking candidates...';
+  button.textContent = 'Ranking candidates with Gemini AI...';
   try {
     const data = await request('/api/match', {
       method: 'POST',
@@ -169,6 +184,7 @@ $('#match-button').addEventListener('click', async () => {
       const decisionText = m.decision || (m.score >= 70 ? 'Strong match' : m.score >= 45 ? 'Potential fit' : 'Needs review');
       const decisionClass = decisionText.toLowerCase().replace(/\s+/g, '-');
       const scoreClass = m.score >= 70 ? 'score-high' : m.score >= 45 ? 'score-mid' : 'score-low';
+      const aiBadge = m.ai_powered ? `<span class="ai-badge-sm">⚡ Gemini AI</span>` : '';
       
       const strengthsTags = m.strengths ? m.strengths.slice(0, 2).map(s => `<span class="tag-strength">✓ ${escape(s)}</span>`).join('') : '';
       const gapsTags = m.gaps ? m.gaps.slice(0, 2).map(g => `<span class="tag-gap">⚠ ${escape(g)}</span>`).join('') : '';
@@ -179,6 +195,7 @@ $('#match-button').addEventListener('click', async () => {
           <div class="match-info">
             <div class="candidate-header">
               <h3>${escape(m.candidate.name)}</h3>
+              ${aiBadge}
               <span class="file-tag">${escape(m.candidate.source_filename || 'Pasted Text')}</span>
             </div>
             <p class="meta">${m.candidate.experience_years || 0} years experience · ${escape(m.candidate.education || 'Education not specified')}</p>
@@ -241,4 +258,6 @@ if (clearBtn) {
 }
 
 refreshCount();
+checkAiStatus();
+
 

@@ -5,6 +5,7 @@ import json
 import re
 import sqlite3
 import sys
+import urllib.request
 import uuid
 from contextlib import contextmanager
 from datetime import datetime, timezone
@@ -105,61 +106,135 @@ def parse_resume(text: str):
     }
 
 
+import os
+
+def get_gemini_api_key() -> str:
+    key = os.environ.get("GEMINI_API_KEY", "").strip()
+    if not key:
+        env_file = BASE_DIR / ".env"
+        if env_file.exists():
+            try:
+                for line in env_file.read_text(encoding="utf-8").splitlines():
+                    line = line.strip()
+                    if line.startswith("GEMINI_API_KEY="):
+                        key = line.split("=", 1)[1].strip().strip('"').strip("'")
+                        break
+            except Exception:
+                pass
+    return key
+
+
+def call_gemini_ai_scoring(candidate: dict, job_description: str) -> dict | None:
+    api_key = get_gemini_api_key()
+    if not api_key:
+        return None
+        
+    url = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-3.6-flash:generateContent?key={api_key}"
+    
+    prompt = f"""You are an expert HR recruiter and talent evaluator. Analyze this candidate resume against the given job description.
+
+JOB DESCRIPTION:
+{job_description}
+
+CANDIDATE PROFILE:
+Name: {candidate.get('name', 'Candidate')}
+Experience: {candidate.get('experience_years', 0)} years
+Education: {candidate.get('education', 'Not detected')}
+Detected Skills: {', '.join(candidate.get('skills', []))}
+
+FULL RESUME TEXT:
+{candidate.get('resume_text', '')[:3500]}
+
+Evaluate candidate fit objectively. Provide an overall fit score (0-100), concise narrative evaluation, specific strengths, gaps/deficits, actionable recommendation, and decision ("Strong match", "Potential fit", or "Needs review")."""
+
+    payload = {
+        "contents": [{"parts": [{"text": prompt}]}],
+        "generationConfig": {
+            "responseMimeType": "application/json",
+            "responseSchema": {
+                "type": "OBJECT",
+                "properties": {
+                    "score": {"type": "INTEGER"},
+                    "justification": {"type": "STRING"},
+                    "strengths": {"type": "ARRAY", "items": {"type": "STRING"}},
+                    "gaps": {"type": "ARRAY", "items": {"type": "STRING"}},
+                    "recommendation": {"type": "STRING"},
+                    "decision": {"type": "STRING"}
+                },
+                "required": ["score", "justification", "strengths", "gaps", "recommendation", "decision"]
+            }
+        }
+    }
+    
+    try:
+        req = urllib.request.Request(url, data=json.dumps(payload).encode('utf-8'), headers={'Content-Type': 'application/json'})
+        with urllib.request.urlopen(req, timeout=15) as response:
+            res_data = json.loads(response.read().decode('utf-8'))
+            raw_text = res_data['candidates'][0]['content']['parts'][0]['text']
+            return json.loads(raw_text)
+    except Exception as exc:
+        print(f"Gemini API Notice: {exc}")
+        return None
+
+
 def score_candidate(candidate, job_description: str):
     required = extract_skills(job_description)
-    candidate_skills = set(candidate["skills"])
+    candidate_skills = set(candidate.get("skills", []))
     matched = [skill for skill in required if skill in candidate_skills]
     missing = [skill for skill in required if skill not in candidate_skills]
     
     skill_score = (len(matched) / len(required) * 70) if required else 35
     requested_years = re.findall(r"(\d+(?:\.\d+)?)\+?\s*(?:years?|yrs?)", job_description, re.I)
     target_years = max(map(float, requested_years)) if requested_years else 0
-    experience_score = 20 if not target_years else min(20, candidate["experience_years"] / target_years * 20)
-    education_score = 10 if candidate["education"] != "Not detected" else 3
-    score = round(min(100, skill_score + experience_score + education_score))
-    
-    # Detailed Narrative Justification
+    experience_score = 20 if not target_years else min(20, candidate.get("experience_years", 0) / target_years * 20)
+    education_score = 10 if candidate.get("education") != "Not detected" else 3
+    local_score = round(min(100, skill_score + experience_score + education_score))
+
+    # Try Gemini AI Analysis
+    ai_res = call_gemini_ai_scoring(candidate, job_description)
+    if ai_res:
+        score = max(0, min(100, int(ai_res.get("score", local_score))))
+        decision = ai_res.get("decision") or ("Strong match" if score >= 70 else ("Potential fit" if score >= 45 else "Needs review"))
+        return {
+            "score": score,
+            "matched_skills": matched,
+            "missing_skills": missing,
+            "justification": ai_res.get("justification", ""),
+            "strengths": ai_res.get("strengths", []),
+            "gaps": ai_res.get("gaps", []),
+            "recommendation": ai_res.get("recommendation", ""),
+            "decision": decision,
+            "skill_score": round(skill_score),
+            "experience_score": round(experience_score),
+            "education_score": round(education_score),
+            "target_years": target_years,
+            "ai_powered": True,
+            "model_name": "Gemini 3.6 Flash"
+        }
+
+    # Local deterministic fallback
     skill_desc = f"Matched {len(matched)} of {len(required)} job skills ({', '.join(matched) if matched else 'None'})." if required else f"Found {len(candidate_skills)} skills on candidate resume."
     if missing:
         skill_desc += f" Missing key required skills: {', '.join(missing)}."
-    
-    exp_desc = f" Has {candidate['experience_years']:g} years experience" + (f" against a role requirement of {target_years:g}+ years." if target_years else ".")
-    edu_desc = f" Education: {candidate['education']}."
-    
+    exp_desc = f" Has {candidate.get('experience_years', 0):g} years experience" + (f" against a role requirement of {target_years:g}+ years." if target_years else ".")
+    edu_desc = f" Education: {candidate.get('education', 'Not detected')}."
     justification = f"{skill_desc}{exp_desc}{edu_desc}"
     
-    # Specific Strengths & Gaps
     strengths = []
-    if matched:
-        strengths.append(f"Matched {len(matched)} required skill(s): {', '.join(matched)}")
-    if candidate["experience_years"] > 0:
-        strengths.append(f"{candidate['experience_years']:g} years of experience detected")
-    if candidate["education"] != "Not detected":
-        strengths.append(f"Education credential: {candidate['education']}")
-    bonus_skills = sorted(list(candidate_skills - set(matched)))
-    if bonus_skills:
-        strengths.append(f"Other relevant skills: {', '.join(bonus_skills[:4])}")
-        
+    if matched: strengths.append(f"Matched {len(matched)} required skill(s): {', '.join(matched)}")
+    if candidate.get("experience_years", 0) > 0: strengths.append(f"{candidate['experience_years']:g} years of experience detected")
+    if candidate.get("education") != "Not detected": strengths.append(f"Education credential: {candidate['education']}")
+    
     gaps = []
-    if missing:
-        gaps.append(f"Missing {len(missing)} required skill(s): {', '.join(missing)}")
-    if target_years and candidate["experience_years"] < target_years:
-        gaps.append(f"Experience ({candidate['experience_years']:g} yrs) is below requested target of {target_years:g} yrs")
-    if candidate["education"] == "Not detected":
-        gaps.append("Education details not explicitly detected in parsed text")
-    if not candidate_skills:
-        gaps.append("No standard tech skills detected in resume text")
+    if missing: gaps.append(f"Missing {len(missing)} required skill(s): {', '.join(missing)}")
+    if target_years and candidate.get("experience_years", 0) < target_years:
+        gaps.append(f"Experience ({candidate.get('experience_years', 0):g} yrs) is below requested target of {target_years:g} yrs")
 
-    decision = "Strong match" if score >= 70 else ("Potential fit" if score >= 45 else "Needs review")
-    if score >= 70:
-        recommendation = "Strong Candidate — High qualification alignment. Ready for direct interview screening."
-    elif score >= 45:
-        recommendation = "Potential Fit — Moderate alignment. Review resume details to check transferrable skills."
-    else:
-        recommendation = "Needs Review — Candidate has noticeable skill or experience gaps. Click to inspect resume."
+    decision = "Strong match" if local_score >= 70 else ("Potential fit" if local_score >= 45 else "Needs review")
+    recommendation = "Strong Candidate — High qualification alignment." if local_score >= 70 else ("Potential Fit — Moderate alignment." if local_score >= 45 else "Needs Review — Candidate has noticeable skill or experience gaps.")
 
     return {
-        "score": score,
+        "score": local_score,
         "matched_skills": matched,
         "missing_skills": missing,
         "justification": justification,
@@ -171,6 +246,7 @@ def score_candidate(candidate, job_description: str):
         "experience_score": round(experience_score),
         "education_score": round(education_score),
         "target_years": target_years,
+        "ai_powered": False
     }
 
 
@@ -220,6 +296,12 @@ def application(environ, start_response):
         content = (BASE_DIR / "static" / "styles.css").read_bytes()
         start_response("200 OK", [("Content-Type", "text/css; charset=utf-8"), ("Content-Length", str(len(content)))])
         return [content]
+    if path == "/api/status" and method == "GET":
+        has_key = bool(get_gemini_api_key())
+        return json_response(start_response, "200 OK", {
+            "ai_enabled": has_key,
+            "ai_model": "Gemini 3.6 Flash" if has_key else "Local Heuristic Engine"
+        })
     if path == "/api/candidates" and method == "GET":
         with db() as conn:
             rows = conn.execute("SELECT * FROM candidates ORDER BY created_at DESC").fetchall()

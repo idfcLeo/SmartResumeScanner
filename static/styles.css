@@ -3,6 +3,11 @@
 *{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font-family:'DM Sans',sans-serif}
 header{height:72px;display:flex;justify-content:space-between;align-items:center;padding:0 7%;border-bottom:1px solid var(--line);font-size:14px;color:var(--muted)}
 .brand{font-size:20px;font-weight:700;color:var(--ink)}.mark{color:var(--green);font-size:25px;margin-right:6px}
+.header-right{display:flex;align-items:center;gap:14px}
+.ai-badge{font:600 11px 'DM Mono',monospace;padding:4px 10px;border-radius:12px;background:#f0f2eb;color:var(--muted);border:1px solid var(--line)}
+.ai-badge.active{background:#e8f5ed;color:#17593c;border-color:#b9e2cb;box-shadow:0 0 10px rgba(29,107,76,0.15)}
+.ai-badge-sm{font:700 10px 'DM Mono',monospace;background:#e8f5ed;color:#185b3e;padding:2px 8px;border-radius:4px;border:1px solid #b9e2cb}
+.meta-pill.ai-pill{background:#e8f5ed;color:#185b3e;border-color:#b9e2cb;font-weight:600}
 .toast{position:fixed;z-index:100;right:24px;top:22px;max-width:340px;padding:14px 17px;background:#174f39;color:#fff;border-radius:4px;box-shadow:0 12px 32px #14211d33;font-size:14px;line-height:1.4;transform:translateY(-110px);opacity:0;transition:.25s ease}.toast.show{transform:translateY(0);opacity:1}
 main{max-width:1140px;margin:auto;padding:70px 24px}
 .hero{max-width:670px;margin-bottom:45px}

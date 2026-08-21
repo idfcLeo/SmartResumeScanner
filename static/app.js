@@ -32,6 +32,18 @@ function tags(items, cls = '') {
   return items.slice(0, 10).map(x => `<span class="tag ${cls}">${escape(x)}</span>`).join(''); 
 }
 
+async function refreshCount() {
+  try {
+    const d = await request('/api/candidates');
+    const countEl = $('#count');
+    if (countEl) {
+      countEl.textContent = `${d.candidates.length} candidate${d.candidates.length === 1 ? '' : 's'}`;
+    }
+  } catch (err) {
+    console.error('Failed to refresh candidate count:', err);
+  }
+}
+
 async function checkAiStatus() {
   const badge = $('#ai-status-badge');
   if (!badge) return;
